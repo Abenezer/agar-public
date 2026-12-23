@@ -1,0 +1,12 @@
+{
+  "name": "agar-payroll-harness",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "turn:severance-mcp": "node --env-file=apps/web/.env.local packages/harness/scripts/run-turn-mcp.ts",
+    "typecheck": "npm run typecheck -ws --if-present"
+  }
+}

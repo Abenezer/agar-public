@@ -1,0 +1,28 @@
+// Legacy pre-MCP hand-written REST tool. The active path is MCP below.
+// Kept for reference; no longer exported or wired into the app.
+// export {
+//   calculateSeverance,
+//   createCalculateSeveranceTool,
+//   PayrollApiError,
+//   severanceInputSchema,
+//   type Money,
+//   type PayrollConfig,
+//   type SeveranceInput,
+//   type SeveranceResult,
+// } from './tools/payroll.ts'
+export {
+  connectPayrollMcp,
+  type PayrollMcpConfig,
+  type PayrollMcpConnection,
+} from './tools/payroll-mcp.ts'
+export {
+  createHarness,
+  type Harness,
+  type HarnessConfig,
+  type HarnessMessage,
+  type HarnessToolCall,
+  type HarnessTurnInput,
+  type HarnessTurnResult,
+} from './harness.ts'
+export { INSTRUCTIONS } from './instructions.ts'
+export type { ToolSet } from 'ai'
