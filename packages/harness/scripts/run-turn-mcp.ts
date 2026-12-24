@@ -2,6 +2,7 @@
 //
 //   node --env-file=apps/web/.env.local packages/harness/scripts/run-turn-mcp.ts
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+import { calendarTools } from '@agar/small-tools/ai'
 
 import { createHarness } from '../src/harness.ts'
 import { connectPayrollMcp } from '../src/tools/payroll-mcp.ts'
@@ -30,7 +31,7 @@ try {
 
   const harness = createHarness({
     model: provider(process.env.OPENCODE_MODEL ?? 'deepseek-v4.1-flash'),
-    tools: connection.tools,
+    tools: { ...connection.tools, ...calendarTools },
   })
 
   const result = await harness.runTurn({

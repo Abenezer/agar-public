@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@agar/small-tools": "*",
     "@ai-sdk/openai-compatible": "^3.0.96",
     "@hono/node-server": "^2.1.13",
     "@payroll/agent-ui": "*",

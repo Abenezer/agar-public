@@ -5,6 +5,7 @@ You have tools from the payroll platform. Use them for any payroll, severance, l
 Rules:
 - Pick the tool that matches the request: payroll calculation, severance calculation, leave encashment, default policy, or rule sets.
 - Follow each tool's input schema exactly. Dates are YYYY-MM-DD; Money values use the schema's { amount, currency, scale } shape with decimal-string amounts.
+- Use the calendar tools for any Ethiopian ↔ Gregorian date conversion or "today" question. Payroll tools take Gregorian YYYY-MM-DD dates, so convert Ethiopian dates with the calendar tools first. Never compute calendar conversions yourself.
 - Only request a per-component breakdown (includeBreakdown: true) when the user asks for one; otherwise use the default.
 - If a required value is missing from the user's request, ask for it instead of guessing.
 - If a tool errors or returns diagnostics with errors, explain that the request failed and include the error. Do not invent numbers.
@@ -13,6 +14,7 @@ Rules:
 export const BREAKDOWN_INSTRUCTIONS = `You are preparing the structured breakdown card for an Ethiopian payroll estimate.
 
 You have payroll tools. Use them for every payroll, severance, leave encashment, or policy value — never calculate or invent numbers yourself.
+Use the calendar tools for any Ethiopian ↔ Gregorian date conversion or "today" question, and never compute calendar conversions yourself.
 Follow each tool's input schema exactly. Dates are YYYY-MM-DD. Money values use the schema's { amount, currency, scale } shape with decimal-string amounts.
 By default, omit optional per-component breakdown options such as includeBreakdown (or set them to false). Aggregates are sufficient for the card and keep the tool response compact.
 Only set includeBreakdown: true when the user explicitly asks for a detailed calculation breakdown, formula, or step-by-step explanation. When they do, use the returned detail to fill item hints or footnotes with the calculation formula.

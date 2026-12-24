@@ -17,6 +17,7 @@
     "zod": "^4.1.8"
   },
   "devDependencies": {
+    "@agar/small-tools": "*",
     "@types/node": "^22",
     "typescript": "^5"
   }

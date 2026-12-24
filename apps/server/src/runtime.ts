@@ -1,4 +1,5 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+import { calendarTools } from '@agar/small-tools/ai'
 
 import {
   connectPayrollMcp,
@@ -55,7 +56,7 @@ export function createPayrollRuntime(
         try {
           const harness = createHarness({
             model: provider(config.opencode.model),
-            tools: connection.tools,
+            tools: { ...connection.tools, ...calendarTools },
           })
           return { connection, harness }
         } catch (error) {
