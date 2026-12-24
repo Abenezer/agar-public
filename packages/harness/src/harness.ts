@@ -1,6 +1,20 @@
-import { generateText, stepCountIs, type LanguageModel, type ToolSet } from 'ai'
+import {
+  generateText,
+  hasToolCall,
+  stepCountIs,
+  streamText,
+  tool,
+  type LanguageModel,
+  type ToolSet,
+} from 'ai'
+import { z } from 'zod'
 
-import { INSTRUCTIONS } from './instructions.ts'
+import {
+  breakdownSchema,
+  type BreakdownPayload,
+} from '@payroll/agent-ui/schema'
+
+import { BREAKDOWN_INSTRUCTIONS, INSTRUCTIONS } from './instructions.ts'
 
 /**
  * The channel-neutral message shape. Channels translate their own transport
@@ -25,6 +39,27 @@ export interface HarnessTurnResult {
   toolCalls: HarnessToolCall[]
 }
 
+export type HarnessStreamEvent =
+  | { type: 'text-delta'; delta: string }
+  | ({ type: 'tool-call' } & HarnessToolCall)
+  | { type: 'done'; text: string; toolCalls: HarnessToolCall[] }
+
+export type HarnessEstimateEvent =
+  | { type: 'breakdown'; breakdown: BreakdownPayload }
+  | { type: 'message-delta'; delta: string }
+  | { type: 'done'; text: string; suggestions?: string[] }
+
+const estimateOutputSchema = z.object({
+  breakdown: breakdownSchema.nullable(),
+})
+
+const emitBreakdownTool = tool({
+  description:
+    'Emit the final structured breakdown card payload for the user. Call this exactly once after gathering numbers with the payroll tools.',
+  inputSchema: estimateOutputSchema,
+  execute: async (input) => input,
+})
+
 export interface HarnessConfig {
   model: LanguageModel
   tools: ToolSet
@@ -36,6 +71,8 @@ export interface HarnessConfig {
 
 export interface Harness {
   runTurn(input: HarnessTurnInput): Promise<HarnessTurnResult>
+  streamTurn(input: HarnessTurnInput): AsyncGenerator<HarnessStreamEvent>
+  streamEstimate(input: HarnessTurnInput): AsyncGenerator<HarnessEstimateEvent>
 }
 
 /**
@@ -44,6 +81,69 @@ export interface Harness {
  */
 export function createHarness(config: HarnessConfig): Harness {
   const instructions = config.instructions ?? INSTRUCTIONS
+  const maxSteps = config.maxSteps ?? 3
+
+  async function generateBreakdown(
+    messages: HarnessMessage[],
+  ): Promise<BreakdownPayload | null> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const result = await generateText({
+          model: config.model,
+          instructions: BREAKDOWN_INSTRUCTIONS,
+          messages,
+          tools: { ...config.tools, emit_breakdown: emitBreakdownTool },
+          stopWhen: [
+            stepCountIs(maxSteps + 1),
+            hasToolCall('emit_breakdown'),
+          ],
+        })
+        const emitCall = result.steps
+          .flatMap((step) => step.toolCalls)
+          .find((call) => call.toolName === 'emit_breakdown')
+        if (!emitCall) continue
+        const parsed = estimateOutputSchema.safeParse(emitCall.input)
+        if (parsed.success) return parsed.data.breakdown
+      } catch {
+        // Retry once, then degrade to a text-only answer.
+      }
+    }
+
+    return null
+  }
+
+  async function* streamTurnEvents({
+    messages,
+  }: HarnessTurnInput): AsyncGenerator<HarnessStreamEvent> {
+    const result = streamText({
+      model: config.model,
+      instructions,
+      messages,
+      tools: config.tools,
+      stopWhen: stepCountIs(maxSteps),
+    })
+
+    let text = ''
+    const toolCalls: HarnessToolCall[] = []
+
+    for await (const part of result.fullStream) {
+      if (part.type === 'text-delta') {
+        text += part.text
+        yield { type: 'text-delta', delta: part.text }
+      } else if (part.type === 'tool-call') {
+        const call: HarnessToolCall = {
+          name: part.toolName,
+          input: part.input,
+        }
+        toolCalls.push(call)
+        yield { type: 'tool-call', ...call }
+      } else if (part.type === 'error') {
+        throw part.error
+      }
+    }
+
+    yield { type: 'done', text, toolCalls }
+  }
 
   return {
     async runTurn({ messages }) {
@@ -52,7 +152,7 @@ export function createHarness(config: HarnessConfig): Harness {
         instructions,
         messages,
         tools: config.tools,
-        stopWhen: stepCountIs(config.maxSteps ?? 3),
+        stopWhen: stepCountIs(maxSteps),
       })
 
       return {
@@ -64,6 +164,55 @@ export function createHarness(config: HarnessConfig): Harness {
           })),
         ),
       }
+    },
+
+    streamTurn(input) {
+      return streamTurnEvents(input)
+    },
+
+    async *streamEstimate({ messages }) {
+      const breakdown = await generateBreakdown(messages)
+
+      if (!breakdown) {
+        // Text-only fallback: run the regular tool-enabled streaming turn.
+        for await (const event of streamTurnEvents({ messages })) {
+          if (event.type === 'text-delta') {
+            yield { type: 'message-delta', delta: event.delta }
+          } else if (event.type === 'done') {
+            yield { type: 'done', text: event.text }
+          }
+        }
+        return
+      }
+
+      yield { type: 'breakdown', breakdown }
+
+      const explanationInstructions = `${instructions}
+
+The structured estimate breakdown below has already been computed from the payroll tools.
+Use its numbers as the source of truth for your explanation. Do not recalculate or invent numbers and do not print raw JSON.
+
+${JSON.stringify(breakdown, null, 2)}
+
+Write a concise explanation of the estimate in the user's language, using Markdown sparingly. Mention key assumptions or caveats from the payload when relevant.`
+
+      const result = streamText({
+        model: config.model,
+        instructions: explanationInstructions,
+        messages,
+      })
+
+      let text = ''
+      for await (const part of result.fullStream) {
+        if (part.type === 'text-delta') {
+          text += part.text
+          yield { type: 'message-delta', delta: part.text }
+        } else if (part.type === 'error') {
+          throw part.error
+        }
+      }
+
+      yield { type: 'done', text }
     },
   }
 }

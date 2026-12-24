@@ -6,7 +6,14 @@
     "apps/*"
   ],
   "scripts": {
-    "turn:severance-mcp": "node --env-file=apps/web/.env.local packages/harness/scripts/run-turn-mcp.ts",
+    "dev": "concurrently -k -n server,web -c blue,green \"npm run dev:server\" \"npm run dev:web\"",
+    "dev:server": "npm run dev -w @payroll/server",
+    "dev:web": "npm run dev -w @payroll/web",
+    "turn:severance-mcp": "node --env-file=apps/server/.env.local packages/harness/scripts/run-turn-mcp.ts",
+    "test": "npm run test -ws --if-present",
     "typecheck": "npm run typecheck -ws --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
   }
 }

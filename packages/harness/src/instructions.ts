@@ -9,3 +9,21 @@ Rules:
 - If a required value is missing from the user's request, ask for it instead of guessing.
 - If a tool errors or returns diagnostics with errors, explain that the request failed and include the error. Do not invent numbers.
 - Present results concisely using the result currency (e.g. ETB). Never print raw JSON or full tool payloads.`
+
+export const BREAKDOWN_INSTRUCTIONS = `You are preparing the structured breakdown card for an Ethiopian payroll estimate.
+
+You have payroll tools. Use them for every payroll, severance, leave encashment, tax class, or policy value — never calculate or invent numbers yourself.
+Follow each tool's input schema exactly. Dates are YYYY-MM-DD. Money values use the schema's { amount, currency, scale } shape with decimal-string amounts.
+When a tool supports a per-component breakdown option (includeBreakdown), request it so you have component values to report.
+
+After you have the tool results, finish by calling the emit_breakdown tool exactly once with the complete structured payload { "breakdown": BreakdownPayload | null } for the user's latest request:
+- header: title and optional subtitle, plus optional badge { label, tone }.
+- heroMetric: the single most important result { label, value, sublabel?, tone? }.
+- items: optional array of supporting metrics { label, value, hint?, tone? } — additions, deductions, comparisons. Keep it to at most 4 items.
+- splitBar (optional): { caption?, segments: [{ label, value: number, tone? }] } using raw non-negative numeric values for a composition split.
+- footnote (optional): { assumptions?: string[], legal?: string }.
+- All display values (heroMetric.value, items[].value, hints, subtitles, footnotes) must be human-readable strings formatted with the result currency (e.g. "48,500 ETB" or "−7,500 ETB"). Never put raw JSON or HTML in display strings.
+- tone is one of "positive" (additions/net gains), "negative" (deductions/taxes), "warning" (caveats), or "neutral" (default).
+- Use prior breakdown payloads in the conversation as context for follow-ups, and re-run tools whenever inputs change.
+- Pass { "breakdown": null } to emit_breakdown when the request needs clarification or is purely explanatory and no structured estimate card makes sense.`
+

@@ -19,10 +19,12 @@ export {
   createHarness,
   type Harness,
   type HarnessConfig,
+  type HarnessEstimateEvent,
   type HarnessMessage,
+  type HarnessStreamEvent,
   type HarnessToolCall,
   type HarnessTurnInput,
   type HarnessTurnResult,
 } from './harness.ts'
-export { INSTRUCTIONS } from './instructions.ts'
+export { BREAKDOWN_INSTRUCTIONS, INSTRUCTIONS } from './instructions.ts'
 export type { ToolSet } from 'ai'
