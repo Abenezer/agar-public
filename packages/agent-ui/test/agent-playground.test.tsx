@@ -34,7 +34,7 @@ describe('AgentPlayground', () => {
     ).toBeNull()
     expect(screen.getByPlaceholderText('Ask a follow-up…')).toBeTruthy()
     expect(
-      screen.getByText('Public scenario estimator — no personal data saved'),
+      screen.getByText('Public scenario estimator · no personal data saved'),
     ).toBeTruthy()
     expect(screen.queryByRole('log')).toBeNull()
   })

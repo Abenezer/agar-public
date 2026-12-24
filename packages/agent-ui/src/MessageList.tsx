@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 
 import { AssistantMessage } from './AssistantMessage.tsx'
 import { BreakdownCard } from './BreakdownCard.tsx'
@@ -10,6 +10,7 @@ export interface MessageListProps {
   onRetry?: (turn: ThreadTurn, index: number) => void
   showToolCalls?: boolean
   className?: string
+  children?: ReactNode
 }
 
 export function MessageList({
@@ -17,12 +18,32 @@ export function MessageList({
   onRetry,
   showToolCalls = true,
   className,
+  children,
 }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
+  const lastTurnIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     const element = scrollRef.current
-    if (element) element.scrollTop = element.scrollHeight
+    const lastTurn = turns[turns.length - 1]
+    if (!element || !lastTurn) return
+    if (lastTurnIdRef.current === lastTurn.id) return
+    lastTurnIdRef.current = lastTurn.id
+
+    const turnElement = element.querySelector<HTMLElement>(
+      `[data-turn-id="${lastTurn.id}"]`,
+    )
+    if (!turnElement) {
+      element.scrollTop = 0
+      return
+    }
+
+    const threadRect = element.getBoundingClientRect()
+    const turnRect = turnElement.getBoundingClientRect()
+    element.scrollTop = Math.max(
+      0,
+      element.scrollTop + turnRect.top - threadRect.top - 4,
+    )
   }, [turns])
 
   return (
@@ -44,7 +65,11 @@ export function MessageList({
           assistant.toolCalls.length === 0
 
         return (
-          <article key={turn.id} className="agent-turn">
+          <article
+            key={turn.id}
+            className="agent-turn"
+            data-turn-id={turn.id}
+          >
             <div className="agent-turn__user">{turn.prompt}</div>
             <div className="agent-turn__assistant">
               {isThinking && (
@@ -82,6 +107,7 @@ export function MessageList({
           </article>
         )
       })}
+      {children}
     </div>
   )
 }

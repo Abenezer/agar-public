@@ -82,7 +82,7 @@ export class PayrollApiError extends Error {
 }
 
 /**
- * The plain REST adapter. No AI SDK, no model — just HTTP in, trimmed JSON out.
+ * The plain REST adapter. No AI SDK, no model - just HTTP in, trimmed JSON out.
  */
 export async function calculateSeverance(
   config: PayrollConfig,

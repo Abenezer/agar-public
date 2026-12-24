@@ -32,4 +32,4 @@ export const DETAIL_FOLLOW_UP_TEMPLATE =
   'Explain this estimate in detail, including the calculation formula.'
 
 export const DEFAULT_FOOTER_TEXT =
-  'Public scenario estimator — no personal data saved'
+  'Public scenario estimator · no personal data saved'

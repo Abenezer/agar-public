@@ -10,6 +10,12 @@ export class EstimateRequestError extends Error {
 
 async function readError(response: Response): Promise<string> {
   const text = await response.text().catch(() => '')
+  if (response.status === 429) {
+    return 'Lots of people are asking right now. Please wait a moment and try again.'
+  }
+  if (response.status >= 500) {
+    return 'The assistant had a hiccup. Please try again in a moment.'
+  }
   try {
     const data = JSON.parse(text) as { error?: unknown }
     if (typeof data.error === 'string') return data.error

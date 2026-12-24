@@ -201,6 +201,19 @@
   color: var(--agent-primary-color);
 }
 
+.agent-playground__starters-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agent-playground__starters-label {
+  margin: 0;
+  color: var(--agent-muted-color);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
 .agent-playground__starters,
 .agent-playground__follow-ups {
   display: flex;
@@ -701,7 +714,11 @@
   color: var(--agent-muted-color);
 }
 
-.agent-playground__send {
+.agent-playground button.agent-playground__send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   flex-shrink: 0;
   padding: 10px 16px;
   border: none;
@@ -710,6 +727,10 @@
   color: var(--agent-primary-contrast-color);
   font-size: 0.86rem;
   font-weight: 600;
+}
+
+.agent-playground__send-icon {
+  flex-shrink: 0;
 }
 
 .agent-playground__send:disabled {

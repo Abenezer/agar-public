@@ -23,6 +23,9 @@ export interface AgentPlaygroundProps {
   title?: string
   subtitle?: string
   scenarios?: ScenarioChip[]
+  startersLabel?: string
+  /** 'always' keeps starter chips visible; 'empty' shows them only on a fresh chat. */
+  startersMode?: 'always' | 'empty'
   placeholder?: string
   footerText?: string
   showToolCalls?: boolean
@@ -72,6 +75,8 @@ export function AgentPlayground({
   title = 'Scenario estimator',
   subtitle = 'Pick a scenario or describe your own.',
   scenarios = DEFAULT_SCENARIOS,
+  startersLabel,
+  startersMode = 'always',
   placeholder = 'Ask a follow-up…',
   footerText = DEFAULT_FOOTER_TEXT,
   showToolCalls = true,
@@ -161,8 +166,12 @@ export function AgentPlayground({
       )
     } catch (error) {
       if (controller.signal.aborted || isAbortError(error)) return
-      const message =
+      const raw =
         error instanceof Error ? error.message : 'Something went wrong.'
+      const message =
+        /failed to fetch|networkerror|load failed/i.test(raw)
+          ? "Can't reach the assistant right now. Please try again in a moment."
+          : raw
       patchAssistant(turnId, (assistant) => ({
         ...assistant,
         status: 'error',
@@ -276,64 +285,73 @@ export function AgentPlayground({
             <p className="agent-playground__subtitle">{subtitle}</p>
           )}
         </div>
-        <button
-          type="button"
-          className="agent-playground__reset"
-          onClick={reset}
-        >
-          Reset
-        </button>
+        {turns.length > 0 && (
+          <button
+            type="button"
+            className="agent-playground__reset"
+            onClick={reset}
+          >
+            Reset
+          </button>
+        )}
       </header>
 
-      <div
-        className="agent-playground__starters"
-        role="group"
-        aria-label="Starter scenarios"
-      >
-        {scenarios.map((scenario, index) => {
-          const key = scenarioKeyOf(scenario, index)
-          return (
-            <button
-              key={key}
-              type="button"
-              className="agent-playground__starter-chip"
-              aria-pressed={activeScenarioKey === key}
-              onClick={() => {
-                setActiveScenarioKey(key)
-                submitPrompt(scenario.prompt, key)
-              }}
-            >
-              {scenario.label}
-            </button>
-          )
-        })}
-      </div>
+      {(startersMode === 'always' || turns.length === 0) && (
+        <div className="agent-playground__starters-block">
+          {startersLabel && (
+            <p className="agent-playground__starters-label">{startersLabel}</p>
+          )}
+          <div
+            className="agent-playground__starters"
+            role="group"
+            aria-label="Starter scenarios"
+          >
+            {scenarios.map((scenario, index) => {
+              const key = scenarioKeyOf(scenario, index)
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className="agent-playground__starter-chip"
+                  aria-pressed={activeScenarioKey === key}
+                  onClick={() => {
+                    setActiveScenarioKey(key)
+                    submitPrompt(scenario.prompt, key)
+                  }}
+                >
+                  {scenario.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {turns.length > 0 && (
         <MessageList
           turns={turns}
           onRetry={retryTurn}
           showToolCalls={showToolCalls}
-        />
-      )}
-
-      {followUps && followUps.length > 0 && (
-        <div
-          className="agent-playground__follow-ups"
-          role="group"
-          aria-label="Follow-up suggestions"
         >
-          {followUps.map((suggestion, index) => (
-            <button
-              key={`${suggestion}-${index}`}
-              type="button"
-              className="agent-playground__follow-up-chip"
-              onClick={() => submitPrompt(suggestion, activeScenarioKey)}
+          {followUps && followUps.length > 0 && (
+            <div
+              className="agent-playground__follow-ups"
+              role="group"
+              aria-label="Follow-up suggestions"
             >
-              {suggestion}
-            </button>
-          ))}
-        </div>
+              {followUps.map((suggestion, index) => (
+                <button
+                  key={`${suggestion}-${index}`}
+                  type="button"
+                  className="agent-playground__follow-up-chip"
+                  onClick={() => submitPrompt(suggestion, activeScenarioKey)}
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
+        </MessageList>
       )}
 
       <form className="agent-playground__form" onSubmit={onSubmit}>
@@ -349,7 +367,22 @@ export function AgentPlayground({
           className="agent-playground__send"
           disabled={input.trim().length === 0}
         >
-          Send
+          <svg
+            className="agent-playground__send-icon"
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M22 2 11 13" />
+            <path d="M22 2 15 22l-4-9-9-4Z" />
+          </svg>
+          <span>Send</span>
         </button>
       </form>
 
