@@ -160,6 +160,56 @@ describe('AgentPlayground', () => {
     expect(await screen.findByText('Just a text answer.')).toBeTruthy()
     expect(screen.queryByText('Net final pay')).toBeNull()
     expect(screen.getByText('Which pension contribution applies?')).toBeTruthy()
+    expect(
+      screen.queryByRole('button', {
+        name: 'Explain this estimate in detail, including the calculation formula.',
+      }),
+    ).toBeNull()
+  })
+
+  it('shows the detailed-explanation follow-up template and submits it', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        sseResponse([
+          breakdownEvent,
+          `event: message\ndata: ${JSON.stringify({ delta: 'First answer.' })}\n\n`,
+          'event: done\ndata: {}\n\n',
+        ]),
+      )
+      .mockResolvedValueOnce(
+        sseResponse([
+          `event: message\ndata: ${JSON.stringify({ delta: 'Detailed answer.' })}\n\n`,
+          'event: done\ndata: {}\n\n',
+        ]),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(<AgentPlayground />)
+    fireEvent.click(screen.getByRole('button', { name: 'Severance & final pay' }))
+    expect(await screen.findByText('First answer.')).toBeTruthy()
+
+    const detailChip = screen.getByRole('button', {
+      name: 'Explain this estimate in detail, including the calculation formula.',
+    })
+    expect(
+      screen.getByRole('button', {
+        name: 'What if the termination was due to redundancy?',
+      }),
+    ).toBeTruthy()
+
+    fireEvent.click(detailChip)
+    expect(await screen.findByText('Detailed answer.')).toBeTruthy()
+
+    const [, init] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const body = JSON.parse(String(init.body)) as {
+      messages: Array<{ role: string; content: string }>
+    }
+    expect(body.messages[body.messages.length - 1]).toEqual({
+      role: 'user',
+      content:
+        'Explain this estimate in detail, including the calculation formula.',
+    })
   })
 
   it('submits free text and carries completed turns including prior breakdowns as history', async () => {

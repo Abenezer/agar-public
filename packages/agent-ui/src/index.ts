@@ -18,6 +18,7 @@ export {
 export {
   DEFAULT_FOOTER_TEXT,
   DEFAULT_SCENARIOS,
+  DETAIL_FOLLOW_UP_TEMPLATE,
   type ScenarioChip,
 } from './scenarios.ts'
 export * from './schema.ts'

@@ -14,7 +14,8 @@ export const BREAKDOWN_INSTRUCTIONS = `You are preparing the structured breakdow
 
 You have payroll tools. Use them for every payroll, severance, leave encashment, or policy value — never calculate or invent numbers yourself.
 Follow each tool's input schema exactly. Dates are YYYY-MM-DD. Money values use the schema's { amount, currency, scale } shape with decimal-string amounts.
-When a tool supports a per-component breakdown option (includeBreakdown), request it so you have component values to report.
+By default, omit optional per-component breakdown options such as includeBreakdown (or set them to false). Aggregates are sufficient for the card and keep the tool response compact.
+Only set includeBreakdown: true when the user explicitly asks for a detailed calculation breakdown, formula, or step-by-step explanation. When they do, use the returned detail to fill item hints or footnotes with the calculation formula.
 
 After you have the tool results, finish by calling the emit_breakdown tool exactly once with the complete structured payload { "breakdown": BreakdownPayload | null } for the user's latest request:
 - header: title and optional subtitle, plus optional badge { label, tone }.

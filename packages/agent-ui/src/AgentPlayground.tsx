@@ -12,6 +12,7 @@ import { MessageList } from './MessageList.tsx'
 import {
   DEFAULT_FOOTER_TEXT,
   DEFAULT_SCENARIOS,
+  DETAIL_FOLLOW_UP_TEMPLATE,
   type ScenarioChip,
 } from './scenarios.ts'
 import type { PublicEstimateMessage } from './schema.ts'
@@ -245,10 +246,21 @@ export function AgentPlayground({
   const lastTurn = turns[turns.length - 1]
   let followUps: string[] | undefined
   if (lastTurn?.assistant.status === 'done') {
-    followUps =
-      lastTurn.assistant.suggestions !== undefined
-        ? lastTurn.assistant.suggestions
-        : activeScenario?.followUps
+    if (lastTurn.assistant.suggestions !== undefined) {
+      followUps = lastTurn.assistant.suggestions
+    } else {
+      const scenarioFollowUps = activeScenario?.followUps ?? []
+      followUps =
+        lastTurn.assistant.breakdown &&
+        lastTurn.prompt !== DETAIL_FOLLOW_UP_TEMPLATE
+          ? [
+              ...scenarioFollowUps.filter(
+                (followUp) => followUp !== DETAIL_FOLLOW_UP_TEMPLATE,
+              ),
+              DETAIL_FOLLOW_UP_TEMPLATE,
+            ]
+          : scenarioFollowUps
+    }
   }
 
   return (
