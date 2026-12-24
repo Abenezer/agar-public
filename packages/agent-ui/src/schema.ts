@@ -87,9 +87,14 @@ export type EstimateRequest = z.infer<typeof estimateRequestSchema>
 
 export const publicSseEventSchemas = {
   breakdown: breakdownSchema,
+  toolCall: z.object({
+    name: z.string().min(1),
+    input: z.json(),
+  }),
   message: z.object({ delta: z.string() }),
   done: z.object({ suggestions: z.array(z.string().min(1)).optional() }),
   error: z.object({ error: z.string().min(1) }),
 } as const
 
 export type PublicSseDoneData = z.infer<typeof publicSseEventSchemas.done>
+export type PublicToolCall = z.infer<typeof publicSseEventSchemas.toolCall>

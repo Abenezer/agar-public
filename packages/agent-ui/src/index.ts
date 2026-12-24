@@ -9,6 +9,7 @@ export {
 } from './AssistantMessage.tsx'
 export { BreakdownCard, type BreakdownCardProps } from './BreakdownCard.tsx'
 export { MessageList, type MessageListProps } from './MessageList.tsx'
+export { ToolCallList, type ToolCallListProps } from './ToolCallList.tsx'
 export {
   EstimateRequestError,
   streamEstimate,

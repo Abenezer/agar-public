@@ -24,6 +24,7 @@ export interface AgentPlaygroundProps {
   scenarios?: ScenarioChip[]
   placeholder?: string
   footerText?: string
+  showToolCalls?: boolean
   className?: string
   style?: CSSProperties
 }
@@ -72,6 +73,7 @@ export function AgentPlayground({
   scenarios = DEFAULT_SCENARIOS,
   placeholder = 'Ask a follow-up…',
   footerText = DEFAULT_FOOTER_TEXT,
+  showToolCalls = true,
   className,
   style,
 }: AgentPlaygroundProps) {
@@ -126,6 +128,14 @@ export function AgentPlayground({
               ...assistant,
               breakdown: event.breakdown,
             }))
+          } else if (event.type === 'tool-call') {
+            patchAssistant(turnId, (assistant) => ({
+              ...assistant,
+              toolCalls: [
+                ...assistant.toolCalls,
+                { name: event.name, input: event.input },
+              ],
+            }))
           } else if (event.type === 'message') {
             patchAssistant(turnId, (assistant) => ({
               ...assistant,
@@ -179,6 +189,7 @@ export function AgentPlayground({
         status: 'streaming',
         text: '',
         breakdown: null,
+        toolCalls: [],
         error: null,
       },
     }
@@ -287,7 +298,11 @@ export function AgentPlayground({
       </div>
 
       {turns.length > 0 && (
-        <MessageList turns={turns} onRetry={retryTurn} />
+        <MessageList
+          turns={turns}
+          onRetry={retryTurn}
+          showToolCalls={showToolCalls}
+        />
       )}
 
       {followUps && followUps.length > 0 && (

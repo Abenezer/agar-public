@@ -7,6 +7,10 @@ const breakdownEvent = `event: breakdown\ndata: ${JSON.stringify(validBreakdown)
 const messageEvent = (delta: string) =>
   `event: message\ndata: ${JSON.stringify({ delta })}\n\n`
 const doneEvent = 'event: done\ndata: {"suggestions":["What if 10 years?"]}\n\n'
+const toolCallEvent = `event: tool-call\ndata: ${JSON.stringify({
+  name: 'calculate_severance',
+  input: { monthlySalary: 12000, startDate: '2020-07-01' },
+})}\n\n`
 
 describe('createPublicSseParser', () => {
   it('parses breakdown, message, and done events split across arbitrary chunks', () => {
@@ -42,6 +46,8 @@ describe('createPublicSseParser', () => {
     const parser = createPublicSseParser()
     const stream =
       'event: breakdown\ndata: {"not":"valid"}\n\n' +
+      'event: tool-call\ndata: {"input":{}}\n\n' +
+      'event: tool-call\ndata: {"name":"calculate_severance"}\n\n' +
       'event: message\ndata: not-json\n\n' +
       'event: unknown\ndata: {"x":1}\n\n' +
       ': keep-alive comment\n\n' +
@@ -49,6 +55,22 @@ describe('createPublicSseParser', () => {
 
     expect(parser.feed(stream)).toEqual([
       { type: 'message', delta: 'still works' },
+    ])
+  })
+
+  it('parses tool-call requests before the breakdown', () => {
+    const parser = createPublicSseParser()
+    const stream = toolCallEvent + breakdownEvent + messageEvent('ok') + doneEvent
+
+    expect(parser.feed(stream)).toEqual([
+      {
+        type: 'tool-call',
+        name: 'calculate_severance',
+        input: { monthlySalary: 12000, startDate: '2020-07-01' },
+      },
+      { type: 'breakdown', breakdown: validBreakdown },
+      { type: 'message', delta: 'ok' },
+      { type: 'done', suggestions: ['What if 10 years?'] },
     ])
   })
 

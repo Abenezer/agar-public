@@ -2,10 +2,12 @@ import {
   breakdownSchema,
   publicSseEventSchemas,
   type BreakdownPayload,
+  type PublicToolCall,
 } from './schema.ts'
 
 export type PublicStreamEvent =
   | { type: 'breakdown'; breakdown: BreakdownPayload }
+  | ({ type: 'tool-call' } & PublicToolCall)
   | { type: 'message'; delta: string }
   | { type: 'done'; suggestions?: string[] }
   | { type: 'error'; error: string }
@@ -49,6 +51,12 @@ function parseBlock(block: string): PublicStreamEvent | null {
   if (eventName === 'breakdown') {
     const parsed = publicSseEventSchemas.breakdown.safeParse(data)
     return parsed.success ? { type: 'breakdown', breakdown: parsed.data } : null
+  }
+  if (eventName === 'tool-call') {
+    const parsed = publicSseEventSchemas.toolCall.safeParse(data)
+    return parsed.success
+      ? { type: 'tool-call', name: parsed.data.name, input: parsed.data.input }
+      : null
   }
   if (eventName === 'message') {
     const parsed = publicSseEventSchemas.message.safeParse(data)

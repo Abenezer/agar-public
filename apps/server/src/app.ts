@@ -163,7 +163,12 @@ export function createApp({ runtime, store, corsOrigins }: AppDeps): Hono {
       let sawDone = false
       try {
         for await (const event of runtime.streamEstimate(history)) {
-          if (event.type === 'breakdown') {
+          if (event.type === 'tool-call') {
+            await stream.writeSSE({
+              event: 'tool-call',
+              data: JSON.stringify({ name: event.name, input: event.input }),
+            })
+          } else if (event.type === 'breakdown') {
             await stream.writeSSE({
               event: 'breakdown',
               data: JSON.stringify(event.breakdown),

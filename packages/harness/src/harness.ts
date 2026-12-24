@@ -45,6 +45,7 @@ export type HarnessStreamEvent =
   | { type: 'done'; text: string; toolCalls: HarnessToolCall[] }
 
 export type HarnessEstimateEvent =
+  | { type: 'tool-call'; name: string; input: unknown }
   | { type: 'breakdown'; breakdown: BreakdownPayload }
   | { type: 'message-delta'; delta: string }
   | { type: 'done'; text: string; suggestions?: string[] }
@@ -85,7 +86,10 @@ export function createHarness(config: HarnessConfig): Harness {
 
   async function generateBreakdown(
     messages: HarnessMessage[],
-  ): Promise<BreakdownPayload | null> {
+  ): Promise<{
+    breakdown: BreakdownPayload | null
+    toolCalls: HarnessToolCall[]
+  } | null> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         const result = await generateText({
@@ -98,12 +102,18 @@ export function createHarness(config: HarnessConfig): Harness {
             hasToolCall('emit_breakdown'),
           ],
         })
-        const emitCall = result.steps
-          .flatMap((step) => step.toolCalls)
-          .find((call) => call.toolName === 'emit_breakdown')
+        const allCalls = result.steps.flatMap((step) => step.toolCalls)
+        const emitCall = allCalls.find((call) => call.toolName === 'emit_breakdown')
         if (!emitCall) continue
         const parsed = estimateOutputSchema.safeParse(emitCall.input)
-        if (parsed.success) return parsed.data.breakdown
+        if (parsed.success) {
+          return {
+            breakdown: parsed.data.breakdown,
+            toolCalls: allCalls
+              .filter((call) => call.toolName !== 'emit_breakdown')
+              .map((call) => ({ name: call.toolName, input: call.input })),
+          }
+        }
       } catch {
         // Retry once, then degrade to a text-only answer.
       }
@@ -171,18 +181,25 @@ export function createHarness(config: HarnessConfig): Harness {
     },
 
     async *streamEstimate({ messages }) {
-      const breakdown = await generateBreakdown(messages)
+      const generated = await generateBreakdown(messages)
+      const breakdown = generated?.breakdown ?? null
 
       if (!breakdown) {
         // Text-only fallback: run the regular tool-enabled streaming turn.
         for await (const event of streamTurnEvents({ messages })) {
           if (event.type === 'text-delta') {
             yield { type: 'message-delta', delta: event.delta }
+          } else if (event.type === 'tool-call') {
+            yield { type: 'tool-call', name: event.name, input: event.input }
           } else if (event.type === 'done') {
             yield { type: 'done', text: event.text }
           }
         }
         return
+      }
+
+      for (const call of generated?.toolCalls ?? []) {
+        yield { type: 'tool-call', ...call }
       }
 
       yield { type: 'breakdown', breakdown }

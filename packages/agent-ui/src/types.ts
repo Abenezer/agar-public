@@ -1,9 +1,10 @@
-import type { BreakdownPayload } from './schema.ts'
+import type { BreakdownPayload, PublicToolCall } from './schema.ts'
 
 export interface AssistantTurnState {
   status: 'streaming' | 'done' | 'error'
   text: string
   breakdown: BreakdownPayload | null
+  toolCalls: PublicToolCall[]
   error: string | null
   suggestions?: string[]
 }

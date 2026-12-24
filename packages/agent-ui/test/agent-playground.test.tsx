@@ -12,6 +12,8 @@ function sseResponse(events: string[]): Response {
 }
 
 const breakdownEvent = `event: breakdown\ndata: ${JSON.stringify(validBreakdown)}\n\n`
+const toolCallEvent = (name: string, input: unknown) =>
+  `event: tool-call\ndata: ${JSON.stringify({ name, input })}\n\n`
 
 afterEach(() => {
   cleanup()
@@ -81,6 +83,64 @@ describe('AgentPlayground', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
     expect(screen.queryByRole('log')).toBeNull()
     expect(screen.queryByText('Net final pay')).toBeNull()
+  })
+
+  it('renders expandable tool requests for a turn before the breakdown card', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        sseResponse([
+          toolCallEvent('calculate_severance', {
+            monthlySalary: 12000,
+            startDate: '2020-07-01',
+          }),
+          toolCallEvent('get_tax_rules', { year: 2025 }),
+          breakdownEvent,
+          `event: message\ndata: ${JSON.stringify({ delta: 'Estimate ready.' })}\n\n`,
+          'event: done\ndata: {}\n\n',
+        ]),
+      ),
+    )
+
+    render(<AgentPlayground />)
+    fireEvent.click(screen.getByRole('button', { name: 'Severance & final pay' }))
+
+    const summary = await screen.findByText('Tool requests (2)')
+    const disclosure = summary.closest('details')
+    expect(disclosure).toBeTruthy()
+    expect(disclosure?.open).toBe(false)
+
+    fireEvent.click(summary)
+    expect(disclosure?.open).toBe(true)
+    expect(screen.getByText('calculate_severance')).toBeTruthy()
+    expect(screen.getByText('get_tax_rules')).toBeTruthy()
+    expect(screen.getByText(/"monthlySalary": 12000/)).toBeTruthy()
+    expect(screen.getByText(/"year": 2025/)).toBeTruthy()
+
+    const card = screen.getByRole('region', { name: 'Severance & final pay' })
+    expect(
+      disclosure!.compareDocumentPosition(card) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('hides tool requests when showToolCalls is false', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        sseResponse([
+          toolCallEvent('calculate_severance', { monthlySalary: 12000 }),
+          `event: message\ndata: ${JSON.stringify({ delta: 'Hidden calls.' })}\n\n`,
+          'event: done\ndata: {}\n\n',
+        ]),
+      ),
+    )
+
+    render(<AgentPlayground showToolCalls={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Severance & final pay' }))
+
+    expect(await screen.findByText('Hidden calls.')).toBeTruthy()
+    expect(screen.queryByText(/Tool request/)).toBeNull()
   })
 
   it('renders text-only answers without a card and falls back to scenario follow-ups', async () => {

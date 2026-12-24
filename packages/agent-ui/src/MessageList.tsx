@@ -2,15 +2,22 @@ import { useEffect, useRef } from 'react'
 
 import { AssistantMessage } from './AssistantMessage.tsx'
 import { BreakdownCard } from './BreakdownCard.tsx'
+import { ToolCallList } from './ToolCallList.tsx'
 import type { ThreadTurn } from './types.ts'
 
 export interface MessageListProps {
   turns: ThreadTurn[]
   onRetry?: (turn: ThreadTurn, index: number) => void
+  showToolCalls?: boolean
   className?: string
 }
 
-export function MessageList({ turns, onRetry, className }: MessageListProps) {
+export function MessageList({
+  turns,
+  onRetry,
+  showToolCalls = true,
+  className,
+}: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -33,7 +40,8 @@ export function MessageList({ turns, onRetry, className }: MessageListProps) {
         const isThinking =
           assistant.status === 'streaming' &&
           !assistant.breakdown &&
-          assistant.text.length === 0
+          assistant.text.length === 0 &&
+          assistant.toolCalls.length === 0
 
         return (
           <article key={turn.id} className="agent-turn">
@@ -43,6 +51,9 @@ export function MessageList({ turns, onRetry, className }: MessageListProps) {
                 <p className="agent-thinking" aria-label="Thinking">
                   Thinking…
                 </p>
+              )}
+              {showToolCalls && assistant.toolCalls.length > 0 && (
+                <ToolCallList calls={assistant.toolCalls} />
               )}
               {assistant.breakdown && (
                 <BreakdownCard payload={assistant.breakdown} />

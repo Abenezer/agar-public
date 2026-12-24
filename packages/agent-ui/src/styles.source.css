@@ -550,6 +550,94 @@
   font-style: italic;
 }
 
+/* Tool requests */
+
+.agent-tool-calls {
+  border: 1px solid var(--agent-border-color);
+  border-radius: 10px;
+  background: var(--agent-subtle-surface-color);
+  color: var(--agent-muted-color);
+  font-size: 0.78rem;
+  overflow: hidden;
+}
+
+.agent-tool-calls__summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  cursor: pointer;
+  font-weight: 550;
+  list-style: none;
+  user-select: none;
+}
+
+.agent-tool-calls__summary::-webkit-details-marker {
+  display: none;
+}
+
+.agent-tool-calls__summary::before {
+  content: '▸';
+  font-size: 0.7em;
+  transition: transform 0.15s ease;
+}
+
+.agent-tool-calls[open] .agent-tool-calls__summary::before {
+  transform: rotate(90deg);
+}
+
+.agent-tool-calls__summary:hover {
+  color: var(--agent-text-color);
+}
+
+.agent-tool-calls__summary:focus-visible {
+  outline: 2px solid var(--agent-primary-color);
+  outline-offset: -2px;
+}
+
+.agent-tool-calls__list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--agent-border-color);
+}
+
+.agent-tool-calls__item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 10px;
+}
+
+.agent-tool-calls__item + .agent-tool-calls__item {
+  border-top: 1px solid
+    color-mix(in srgb, var(--agent-border-color) 60%, transparent);
+}
+
+.agent-tool-calls__name {
+  color: var(--agent-text-color);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.agent-tool-calls__input {
+  max-height: 240px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--agent-border-color) 18%, transparent);
+  color: var(--agent-text-color);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.71rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Streaming assistant markdown */
 
 .agent-assistant-message {
