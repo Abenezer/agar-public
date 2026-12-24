@@ -12,7 +12,7 @@ Rules:
 
 export const BREAKDOWN_INSTRUCTIONS = `You are preparing the structured breakdown card for an Ethiopian payroll estimate.
 
-You have payroll tools. Use them for every payroll, severance, leave encashment, tax class, or policy value — never calculate or invent numbers yourself.
+You have payroll tools. Use them for every payroll, severance, leave encashment, or policy value — never calculate or invent numbers yourself.
 Follow each tool's input schema exactly. Dates are YYYY-MM-DD. Money values use the schema's { amount, currency, scale } shape with decimal-string amounts.
 When a tool supports a per-component breakdown option (includeBreakdown), request it so you have component values to report.
 

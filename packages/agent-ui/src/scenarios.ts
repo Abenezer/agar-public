@@ -26,16 +26,6 @@ export const DEFAULT_SCENARIOS: ScenarioChip[] = [
       'Which pension contribution applies?',
     ],
   },
-  {
-    id: 'tax-class',
-    label: 'Tax class comparison',
-    prompt:
-      'Compare the net pay for tax class 1 and tax class 2 on a 12,000 ETB monthly salary.',
-    followUps: [
-      'Which tax class saves more?',
-      'How does the comparison change at 30,000 ETB?',
-    ],
-  },
 ]
 
 export const DEFAULT_FOOTER_TEXT =

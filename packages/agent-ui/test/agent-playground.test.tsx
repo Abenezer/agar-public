@@ -28,8 +28,8 @@ describe('AgentPlayground', () => {
     ).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Monthly payroll' })).toBeTruthy()
     expect(
-      screen.getByRole('button', { name: 'Tax class comparison' }),
-    ).toBeTruthy()
+      screen.queryByRole('button', { name: 'Tax class comparison' }),
+    ).toBeNull()
     expect(screen.getByPlaceholderText('Ask a follow-up…')).toBeTruthy()
     expect(
       screen.getByText('Public scenario estimator — no personal data saved'),
@@ -205,12 +205,12 @@ describe('AgentPlayground', () => {
     expect(screen.getByText(/Calculate one month of payroll/)).toBeTruthy()
     expect(screen.getByText('Thinking…')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tax class comparison' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Severance & final pay' }))
 
     expect(await screen.findByText('Second scenario answer.')).toBeTruthy()
     expect(firstSignal?.aborted).toBe(true)
     expect(screen.queryByText(/Calculate one month of payroll/)).toBeNull()
-    expect(screen.getByText(/Compare the net pay for tax class 1/)).toBeTruthy()
+    expect(screen.getByText(/started 2020-07-01 and was terminated 2025-07-01/)).toBeTruthy()
   })
 
   it('Reset aborts an in-flight stream and returns to the initial state', async () => {
