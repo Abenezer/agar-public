@@ -11,6 +11,10 @@ const app = createApp({
   runtime,
   store: createMemorySessionStore(),
   corsOrigins: config.corsOrigins,
+  rateLimit: config.rateLimit,
+  trustedProxyHeader: config.trustedProxyHeader,
+  enableDevChat: config.enableDevChat,
+  cookieSecure: config.cookieSecure,
 })
 
 const server = serve(

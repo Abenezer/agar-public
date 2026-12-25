@@ -12,7 +12,13 @@ export { MessageList, type MessageListProps } from './MessageList.tsx'
 export { ToolCallList, type ToolCallListProps } from './ToolCallList.tsx'
 export {
   EstimateRequestError,
+  fetchPublicQuota,
+  quotaEndpointFor,
+  quotaFromHeaders,
   streamEstimate,
+  type EstimateErrorDetails,
+  type FetchPublicQuotaOptions,
+  type PublicQuota,
   type StreamEstimateOptions,
 } from './client.ts'
 export {

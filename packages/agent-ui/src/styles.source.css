@@ -173,6 +173,23 @@
   font-size: 0.82rem;
 }
 
+.agent-playground__quota {
+  margin: -6px 0 0;
+  color: var(--agent-muted-color);
+  font-size: 0.76rem;
+}
+
+.agent-playground__starter-chip:disabled,
+.agent-playground__follow-up-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.agent-playground__input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .agent-playground__reset,
 .agent-playground__send,
 .agent-playground__starter-chip,

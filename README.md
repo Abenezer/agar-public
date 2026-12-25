@@ -110,7 +110,7 @@ import '@payroll/agent-ui/styles.css'
 export function PublicAssistant() {
   return (
     <AgentPlayground
-      endpoint="https://your-api.example/v1/public/estimate"
+      endpoint="/v1/public/estimate"
       title="Ask a workplace question"
       subtitle="Free public assistance for common HR and Finance questions."
       placeholder="Describe your situation…"
@@ -122,10 +122,15 @@ export function PublicAssistant() {
 
 `AgentPlayground` accepts custom scenario chips, title, subtitle, placeholder, footer text, and an `endpoint`. It also supports `startersLabel` (a short hint above the chips) and `startersMode` (`'always'` or `'empty'` to show starter chips only on a fresh chat). It streams the structured breakdown and explanation as they are produced.
 
+Serve the landing page and the API from the same origin (for example, reverse-proxy `/v1` to the agent server). The anonymous visitor cookie is `HttpOnly` and `SameSite=Lax`; cross-origin embedding will not share the visitor quota and only the per-IP backstop applies. Behind an HTTPS proxy, set `COOKIE_SECURE=true` (it defaults to true when `NODE_ENV=production`).
+
 The server exposes the matching public endpoints:
 
 - `POST /v1/public/estimate` - stream an answer for a conversation
+- `GET /v1/public/quota` - remaining anonymous visitor quota for the current browser
 - `GET /health` - service health check
+
+`POST /v1/public/estimate` is rate limited per anonymous browser cookie and per client IP, with a global concurrency cap. Limits are configured with `RATE_LIMIT_WINDOW_HOURS`, `PUBLIC_VISITOR_LIMIT`, `PUBLIC_IP_LIMIT`, and `MAX_CONCURRENT_TURNS`; set `TRUSTED_PROXY_HEADER` (for example `x-forwarded-for` or `cf-connecting-ip`) when running behind a reverse proxy so the IP backstop sees the real client address. The `/v1/sessions*` routes used by `/chat` are mounted only when `ENABLE_DEV_CHAT=1`.
 
 Set `CORS_ORIGINS` on the server to the origins of the pages that will embed the widget.
 

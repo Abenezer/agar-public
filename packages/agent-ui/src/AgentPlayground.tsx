@@ -7,7 +7,14 @@ import {
   type FormEvent,
 } from 'react'
 
-import { streamEstimate } from './client.ts'
+import {
+  EstimateRequestError,
+  fetchPublicQuota,
+  quotaEndpointFor,
+  quotaFromHeaders,
+  streamEstimate,
+  type PublicQuota,
+} from './client.ts'
 import { MessageList } from './MessageList.tsx'
 import {
   DEFAULT_FOOTER_TEXT,
@@ -20,6 +27,7 @@ import type { AssistantTurnState, ThreadTurn } from './types.ts'
 
 export interface AgentPlaygroundProps {
   endpoint?: string
+  quotaEndpoint?: string
   title?: string
   subtitle?: string
   scenarios?: ScenarioChip[]
@@ -35,6 +43,8 @@ export interface AgentPlaygroundProps {
 
 export const DEFAULT_ENDPOINT = '/v1/public/estimate'
 
+const QUOTA_RETRY_DELAY_MS = 5_000
+
 function scenarioKeyOf(scenario: ScenarioChip, index: number): string {
   return scenario.id ?? `${scenario.label}-${index}`
 }
@@ -44,6 +54,15 @@ function isAbortError(error: unknown): boolean {
     (error instanceof DOMException && error.name === 'AbortError') ||
     (error instanceof Error && error.name === 'AbortError')
   )
+}
+
+function formatResetTime(resetAt: string): string {
+  const date = new Date(resetAt)
+  if (Number.isNaN(date.getTime())) return resetAt
+  return date.toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
 }
 
 function buildHistory(turns: ThreadTurn[]): PublicEstimateMessage[] {
@@ -72,6 +91,7 @@ function buildHistory(turns: ThreadTurn[]): PublicEstimateMessage[] {
 
 export function AgentPlayground({
   endpoint = DEFAULT_ENDPOINT,
+  quotaEndpoint,
   title = 'Scenario estimator',
   subtitle = 'Pick a scenario or describe your own.',
   scenarios = DEFAULT_SCENARIOS,
@@ -89,8 +109,12 @@ export function AgentPlayground({
   const [activeScenarioKey, setActiveScenarioKey] = useState<string | null>(
     null,
   )
+  const [quota, setQuota] = useState<PublicQuota | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const turnCounterRef = useRef(0)
+  const quotaVersionRef = useRef(0)
+  const resolvedQuotaEndpoint = quotaEndpoint ?? quotaEndpointFor(endpoint)
+  const quotaExhausted = quota !== null && quota.remaining <= 0
 
   useEffect(
     () => () => {
@@ -98,6 +122,70 @@ export function AgentPlayground({
     },
     [],
   )
+
+  function applyQuota(next: PublicQuota): void {
+    quotaVersionRef.current += 1
+    setQuota(next)
+  }
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const version = quotaVersionRef.current
+    fetchPublicQuota({
+      endpoint: resolvedQuotaEndpoint,
+      signal: controller.signal,
+    })
+      .then((next) => {
+        if (controller.signal.aborted || quotaVersionRef.current !== version) {
+          return
+        }
+        quotaVersionRef.current += 1
+        setQuota(next)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [resolvedQuotaEndpoint])
+
+  useEffect(() => {
+    if (!quota || quota.remaining > 0) return
+    let cancelled = false
+    let timeout: number | undefined
+
+    function schedule(delayMs: number): void {
+      timeout = window.setTimeout(
+        () => void refresh(),
+        Math.min(delayMs, 2_147_483_647),
+      )
+    }
+
+    async function refresh(): Promise<void> {
+      const version = quotaVersionRef.current
+      try {
+        const next = await fetchPublicQuota({
+          endpoint: resolvedQuotaEndpoint,
+        })
+        if (cancelled) return
+        if (quotaVersionRef.current !== version) return
+        quotaVersionRef.current += 1
+        setQuota(next)
+      } catch {
+        if (!cancelled) schedule(QUOTA_RETRY_DELAY_MS)
+      }
+    }
+
+    const resetMs = new Date(quota.resetAt).getTime()
+    const delay = resetMs - Date.now()
+    if (Number.isFinite(delay) && delay > 0) {
+      schedule(delay + 1000)
+    } else {
+      schedule(QUOTA_RETRY_DELAY_MS)
+    }
+
+    return () => {
+      cancelled = true
+      if (timeout !== undefined) window.clearTimeout(timeout)
+    }
+  }, [quota, resolvedQuotaEndpoint])
 
   function updateTurns(updater: (prev: ThreadTurn[]) => ThreadTurn[]): void {
     const next = updater(turnsRef.current)
@@ -128,6 +216,10 @@ export function AgentPlayground({
         endpoint,
         messages,
         signal: controller.signal,
+        onResponse: (response) => {
+          const next = quotaFromHeaders(response.headers)
+          if (next) applyQuota(next)
+        },
         onEvent: (event) => {
           if (event.type === 'breakdown') {
             patchAssistant(turnId, (assistant) => ({
@@ -166,6 +258,9 @@ export function AgentPlayground({
       )
     } catch (error) {
       if (controller.signal.aborted || isAbortError(error)) return
+      if (error instanceof EstimateRequestError && error.quota) {
+        applyQuota(error.quota)
+      }
       const raw =
         error instanceof Error ? error.message : 'Something went wrong.'
       const message =
@@ -187,6 +282,7 @@ export function AgentPlayground({
     scenarioKey: string | null,
     keptTurns: ThreadTurn[],
   ): void {
+    if (quotaExhausted) return
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
@@ -237,6 +333,7 @@ export function AgentPlayground({
 
   function onSubmit(event: FormEvent): void {
     event.preventDefault()
+    if (quotaExhausted) return
     const content = input.trim()
     if (!content) return
     setInput('')
@@ -296,6 +393,14 @@ export function AgentPlayground({
         )}
       </header>
 
+      {quota && (
+        <p className="agent-playground__quota" role="status">
+          {quotaExhausted
+            ? `Request limit reached. Resets at ${formatResetTime(quota.resetAt)}.`
+            : `${quota.remaining} of ${quota.limit} requests remaining.`}
+        </p>
+      )}
+
       {(startersMode === 'always' || turns.length === 0) && (
         <div className="agent-playground__starters-block">
           {startersLabel && (
@@ -314,6 +419,7 @@ export function AgentPlayground({
                   type="button"
                   className="agent-playground__starter-chip"
                   aria-pressed={activeScenarioKey === key}
+                  disabled={quotaExhausted}
                   onClick={() => {
                     setActiveScenarioKey(key)
                     submitPrompt(scenario.prompt, key)
@@ -330,7 +436,7 @@ export function AgentPlayground({
       {turns.length > 0 && (
         <MessageList
           turns={turns}
-          onRetry={retryTurn}
+          onRetry={quotaExhausted ? undefined : retryTurn}
           showToolCalls={showToolCalls}
         >
           {followUps && followUps.length > 0 && (
@@ -344,6 +450,7 @@ export function AgentPlayground({
                   key={`${suggestion}-${index}`}
                   type="button"
                   className="agent-playground__follow-up-chip"
+                  disabled={quotaExhausted}
                   onClick={() => submitPrompt(suggestion, activeScenarioKey)}
                 >
                   {suggestion}
@@ -361,11 +468,12 @@ export function AgentPlayground({
           onChange={(event) => setInput(event.target.value)}
           placeholder={placeholder}
           aria-label="Ask a question"
+          disabled={quotaExhausted}
         />
         <button
           type="submit"
           className="agent-playground__send"
-          disabled={input.trim().length === 0}
+          disabled={quotaExhausted || input.trim().length === 0}
         >
           <svg
             className="agent-playground__send-icon"
