@@ -1,10 +1,12 @@
-// Step 4: same harness, but the tools come from the payroll MCP server.
+// Step 4: same harness, but the tools come from the payroll MCP server
+// (plus the Truwise knowledge-base MCP server when KNOWLEDGE_BASE_MCP_URL is set).
 //
 //   node --env-file=apps/web/.env.local packages/harness/scripts/run-turn-mcp.ts
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { calendarTools } from '@agar/small-tools/ai'
 
 import { createHarness } from '../src/harness.ts'
+import { connectKnowledgeBaseMcp } from '../src/tools/knowledge-base-mcp.ts'
 import { connectPayrollMcp } from '../src/tools/payroll-mcp.ts'
 
 function required(name: string): string {
@@ -26,12 +28,25 @@ const connection = await connectPayrollMcp({
   apiKey: required('PAYROLL_API_KEY'),
 })
 
+const kbUrl = process.env.KNOWLEDGE_BASE_MCP_URL
+const kbConnection = kbUrl
+  ? await connectKnowledgeBaseMcp({
+      url: kbUrl,
+      apiKey: required('KNOWLEDGE_BASE_MCP_API_KEY'),
+    })
+  : null
+
 try {
-  console.log('MCP tools:', Object.keys(connection.tools).join(', '))
+  const tools = {
+    ...connection.tools,
+    ...(kbConnection?.tools ?? {}),
+    ...calendarTools,
+  }
+  console.log('MCP tools:', Object.keys(tools).join(', '))
 
   const harness = createHarness({
     model: provider(process.env.OPENCODE_MODEL ?? 'deepseek-v4.1-flash'),
-    tools: { ...connection.tools, ...calendarTools },
+    tools,
   })
 
   const result = await harness.runTurn({
@@ -46,5 +61,6 @@ try {
 
   console.log(JSON.stringify(result, null, 2))
 } finally {
+  await kbConnection?.close().catch(() => {})
   await connection.close()
 }

@@ -22,6 +22,34 @@ describe('loadConfig rate limiting', () => {
     expect(config.trustedProxyHeader).toBeUndefined()
     expect(config.enableDevChat).toBe(false)
     expect(config.cookieSecure).toBeUndefined()
+    expect(config.knowledgeBaseMcp).toBeUndefined()
+    expect(config.host).toBeUndefined()
+  })
+
+  it('parses an optional bind host', () => {
+    expect(loadConfig({ ...REQUIRED, HOST: ' 127.0.0.1 ' }).host).toBe(
+      '127.0.0.1',
+    )
+  })
+
+  it('parses the optional knowledge-base MCP config', () => {
+    expect(
+      loadConfig({
+        ...REQUIRED,
+        KNOWLEDGE_BASE_MCP_URL: '  http://127.0.0.1:8001/mcp  ',
+        KNOWLEDGE_BASE_MCP_API_KEY: 'kb-key',
+      }).knowledgeBaseMcp,
+    ).toEqual({
+      url: 'http://127.0.0.1:8001/mcp',
+      apiKey: 'kb-key',
+    })
+
+    expect(() =>
+      loadConfig({
+        ...REQUIRED,
+        KNOWLEDGE_BASE_MCP_URL: 'http://127.0.0.1:8001/mcp',
+      }),
+    ).toThrow(/KNOWLEDGE_BASE_MCP_API_KEY/)
   })
 
   it('defaults cookie Secure on in production unless overridden', () => {

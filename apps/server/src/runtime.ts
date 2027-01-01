@@ -2,6 +2,7 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { calendarTools } from '@agar/small-tools/ai'
 
 import {
+  connectKnowledgeBaseMcp,
   connectPayrollMcp,
   createHarness,
   type Harness,
@@ -9,6 +10,7 @@ import {
   type HarnessMessage,
   type HarnessStreamEvent,
   type HarnessTurnResult,
+  type KnowledgeBaseMcpConnection,
   type PayrollMcpConnection,
 } from '@payroll/harness'
 
@@ -23,15 +25,19 @@ export interface PayrollRuntime {
   close(): Promise<void>
 }
 
+interface McpConnection {
+  close: () => Promise<void>
+}
+
 interface ResolvedRuntime {
-  connection: PayrollMcpConnection
+  connections: McpConnection[]
   harness: Harness
 }
 
 /**
- * Composition root for the agent server: provider credentials, MCP connection
- * and harness wiring live here. One MCP connection is shared across turns and
- * opened lazily on the first turn.
+ * Composition root for the agent server: provider credentials, MCP connections
+ * and harness wiring live here. Connections are shared across turns and opened
+ * lazily on the first turn.
  */
 export function createPayrollRuntime(
   config: ServerConfig,
@@ -48,19 +54,44 @@ export function createPayrollRuntime(
   function getRuntime(): Promise<ResolvedRuntime> {
     if (!resolved) {
       resolved = (async () => {
-        const connection = await connectPayrollMcp({
-          url: config.payrollMcp.url,
-          apiKey: config.payrollMcp.apiKey,
-        })
+        const connections: McpConnection[] = []
+
+        const closeAll = async () => {
+          await Promise.allSettled(
+            connections.map((connection) => connection.close()),
+          )
+        }
 
         try {
+          const payrollConnection: PayrollMcpConnection =
+            await connectPayrollMcp({
+              url: config.payrollMcp.url,
+              apiKey: config.payrollMcp.apiKey,
+            })
+          connections.push(payrollConnection)
+
+          const knowledgeBaseConnection: KnowledgeBaseMcpConnection | null =
+            config.knowledgeBaseMcp
+              ? await connectKnowledgeBaseMcp({
+                  url: config.knowledgeBaseMcp.url,
+                  apiKey: config.knowledgeBaseMcp.apiKey,
+                })
+              : null
+          if (knowledgeBaseConnection) {
+            connections.push(knowledgeBaseConnection)
+          }
+
           const harness = createHarness({
             model: provider(config.opencode.model),
-            tools: { ...connection.tools, ...calendarTools },
+            tools: {
+              ...payrollConnection.tools,
+              ...(knowledgeBaseConnection?.tools ?? {}),
+              ...calendarTools,
+            },
           })
-          return { connection, harness }
+          return { connections, harness }
         } catch (error) {
-          await connection.close().catch(() => {})
+          await closeAll()
           throw error
         }
       })().catch((error: unknown) => {
@@ -94,8 +125,10 @@ export function createPayrollRuntime(
       if (!pending) return
 
       try {
-        const { connection } = await pending
-        await connection.close()
+        const { connections } = await pending
+        await Promise.allSettled(
+          connections.map((connection) => connection.close()),
+        )
       } catch {
         // A failed connection attempt has nothing to close.
       }

@@ -1,0 +1,28 @@
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: agar-public-server:local
+    restart: unless-stopped
+    # Same-host deployment: let the container reach the host's payroll MCP,
+    # Truwise MCP/API, Postgres and embedding service on localhost.
+    network_mode: host
+    env_file:
+      - path: apps/server/.env.local
+        required: false
+    environment:
+      NODE_ENV: production
+      # Bind to loopback for a reverse proxy on this host. Set HOST=0.0.0.0 to
+      # expose the port directly.
+      HOST: ${HOST:-127.0.0.1}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:' + (process.env.PORT || 4000) + '/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

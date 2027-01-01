@@ -11,6 +11,11 @@
 //   type SeveranceResult,
 // } from './tools/payroll.ts'
 export {
+  connectKnowledgeBaseMcp,
+  type KnowledgeBaseMcpConfig,
+  type KnowledgeBaseMcpConnection,
+} from './tools/knowledge-base-mcp.ts'
+export {
   connectPayrollMcp,
   type PayrollMcpConfig,
   type PayrollMcpConnection,

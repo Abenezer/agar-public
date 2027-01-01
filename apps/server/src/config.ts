@@ -6,8 +6,14 @@ export interface RateLimitConfig {
   anonIdSecret?: string
 }
 
+export interface KnowledgeBaseMcpConfig {
+  url: string
+  apiKey: string
+}
+
 export interface ServerConfig {
   port: number
+  host?: string
   corsOrigins: string[]
   opencode: {
     apiKey: string
@@ -18,6 +24,7 @@ export interface ServerConfig {
     url: string
     apiKey: string
   }
+  knowledgeBaseMcp?: KnowledgeBaseMcpConfig
   rateLimit: RateLimitConfig
   trustedProxyHeader?: string
   enableDevChat: boolean
@@ -28,6 +35,11 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name]
   if (!value) throw new Error(`Missing environment variable ${name}.`)
   return value
+}
+
+function optional(env: NodeJS.ProcessEnv, name: string): string | undefined {
+  const value = env[name]?.trim()
+  return value ? value : undefined
 }
 
 function parseOrigins(value: string | undefined): string[] {
@@ -83,9 +95,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   }
 
   const cookieSecure = parseBoolean(env, 'COOKIE_SECURE')
+  const knowledgeBaseUrl = optional(env, 'KNOWLEDGE_BASE_MCP_URL')
 
   return {
     port,
+    host: optional(env, 'HOST'),
     corsOrigins: parseOrigins(env.CORS_ORIGINS),
     opencode: {
       apiKey: required(env, 'OPENCODE_API_KEY'),
@@ -97,6 +111,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       url: required(env, 'PAYROLL_MCP_URL'),
       apiKey: required(env, 'PAYROLL_API_KEY'),
     },
+    knowledgeBaseMcp: knowledgeBaseUrl
+      ? {
+          url: knowledgeBaseUrl,
+          apiKey: required(env, 'KNOWLEDGE_BASE_MCP_API_KEY'),
+        }
+      : undefined,
     rateLimit: {
       windowHours: positiveNumber(env, 'RATE_LIMIT_WINDOW_HOURS', 24),
       visitorLimit: positiveInteger(env, 'PUBLIC_VISITOR_LIMIT', 6),

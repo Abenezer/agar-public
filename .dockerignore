@@ -1,0 +1,11 @@
+.git
+.gitignore
+node_modules
+**/node_modules
+**/.next
+**/dist
+**/.env.local
+**/*.tsbuildinfo
+table.csv
+README.md
+TODO.md

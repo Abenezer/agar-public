@@ -21,6 +21,7 @@ const server = serve(
   {
     fetch: app.fetch,
     port: config.port,
+    hostname: config.host,
   },
   (info) => {
     console.log(`Payroll agent server listening on http://localhost:${info.port}`)

@@ -51,7 +51,7 @@ These are examples, not a fixed menu. The assistant is built around the categori
 
 1. **You ask in plain language.** No forms, no jargon, no need to know which rule or formula applies.
 2. **The assistant works out what it needs.** It identifies the relevant area, dates, amounts, and policy rules.
-3. **It calculates using trusted tools rather than inventing numbers.** Calculations and policy lookups are performed by connected tools - such as the payroll platform and calendar conversion tools - not guessed by the model. The assistant can also explain the rule behind the calculation and show how the result was reached.
+3. **It calculates using trusted tools rather than inventing numbers.** Calculations and policy lookups are performed by connected tools - such as the payroll platform, the Truwise knowledge base, and calendar conversion tools - not guessed by the model. The assistant can also explain the rule behind the calculation and show how the result was reached.
 4. **You get a result you can scan.** Calculations are returned as a structured breakdown: the headline result, supporting figures, assumptions, and any caveats. A short explanation follows in the language you asked in, including the formula when you ask for detail.
 5. **You can keep asking.** Follow-up questions keep the context of the conversation, so you can explore variations without starting over.
 
@@ -97,7 +97,54 @@ npm install
 npm run dev
 ```
 
-The server runs on port `4000` and the web app on port `5173` by default. Copy `apps/server/.env.example` to `apps/server/.env.local` and fill in the required credentials (model provider, payroll MCP URL and API key).
+The server runs on port `4000` and the web app on port `5173` by default. Copy `apps/server/.env.example` to `apps/server/.env.local` and fill in the required credentials (model provider, payroll MCP URL and API key). To enable the Truwise knowledge-base MCP server, set `KNOWLEDGE_BASE_MCP_URL` (for example `http://127.0.0.1:8001/mcp`) and `KNOWLEDGE_BASE_MCP_API_KEY` (matching Truwise's `API_KEY`). Leave the URL unset to run without the knowledge base.
+
+### Docker Compose deployment
+
+The public server can run on the same host as the payroll MCP and the Truwise compose stack (HTTP MCP, Postgres and embedding service):
+
+```sh
+# First, in the Truwise checkout, start its stack (includes the HTTP MCP service
+# on 127.0.0.1:8001/mcp):
+cd ../../Truwise
+docker compose up -d --build
+
+# Then start the public server:
+cd ../agarE/AgarPublic
+# One-time: create apps/server/.env.local from .env.example and fill in credentials,
+# KNOWLEDGE_BASE_MCP_URL=http://127.0.0.1:8001/mcp and KNOWLEDGE_BASE_MCP_API_KEY.
+docker compose up -d --build
+```
+
+The compose service:
+
+- Uses host networking so `localhost` URLs in `apps/server/.env.local` reach the host's payroll MCP (`:5000`) and the Truwise HTTP MCP (`:8001`) directly.
+- Calls the Truwise KB over Streamable HTTP (`KNOWLEDGE_BASE_MCP_URL` + Bearer `KNOWLEDGE_BASE_MCP_API_KEY`); no Truwise checkout, Python or Python dependencies are included in the server image.
+- Listens on `127.0.0.1:4000` by default for a reverse proxy on the same host. Set `HOST=0.0.0.0` to expose the port directly, and set `CORS_ORIGINS`, `ANON_ID_SECRET`, `TRUSTED_PROXY_HEADER` and `COOKIE_SECURE` for production traffic.
+- Runs as a non-root user with a container health check against `/health`.
+
+Rate-limit counters are in memory, so run a single server container; set `ANON_ID_SECRET` so visitor cookies survive restarts.
+
+### CI/CD (GitHub Actions)
+
+`.github/workflows/ci-cd.yml` runs typecheck, tests, the web build, and a Docker build on every pull request and push to `main`. Pushes to `main` also deploy over SSH:
+
+- clones or updates the repo on the server (default `/opt/agar-public`),
+- runs `docker compose up -d --build`,
+- preserves untracked server config such as `apps/server/.env.local`.
+
+Configure these repository secrets (deployment is skipped with a warning until the required ones are set):
+
+| Secret | Required | Purpose |
+| --- | --- | --- |
+| `DEPLOY_HOST` | yes | SSH host (for example the VPS IP or hostname) |
+| `DEPLOY_USER` | yes | SSH user that can run `docker compose` |
+| `DEPLOY_SSH_KEY` | yes | Private SSH key for `DEPLOY_USER` |
+| `DEPLOY_PORT` | no | SSH port, defaults to `22` |
+| `DEPLOY_PATH` | no | Repo checkout on the server, defaults to `/opt/agar-public` |
+| `DEPLOY_KNOWN_HOSTS` | no | Pre-seeded `known_hosts` entry; otherwise `ssh-keyscan` is used |
+
+Keep the Truwise stack (HTTP MCP on `:8001`) deployed on the same host and make sure `apps/server/.env.local` exists on the server with production credentials.
 
 ### Embedding the assistant in a landing page
 
