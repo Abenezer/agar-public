@@ -64,6 +64,11 @@ const emitBreakdownTool = tool({
 export interface HarnessConfig {
   model: LanguageModel
   tools: ToolSet
+  /**
+   * Optional per-turn tool filter. Return the tools that should be available
+   * for the given conversation; defaults to all configured tools.
+   */
+  selectTools?: (messages: HarnessMessage[]) => ToolSet
   /** Defaults to the payroll assistant instructions. */
   instructions?: string
   /** Maximum model steps (tool call + answer), defaults to 3. */
@@ -83,53 +88,72 @@ export interface Harness {
 export function createHarness(config: HarnessConfig): Harness {
   const instructions = config.instructions ?? INSTRUCTIONS
   const maxSteps = config.maxSteps ?? 3
+  const selectTools = config.selectTools ?? (() => config.tools)
+
+  interface BreakdownAttempt {
+    breakdown: BreakdownPayload | null
+    toolCalls: HarnessToolCall[]
+    text: string
+  }
 
   async function generateBreakdown(
     messages: HarnessMessage[],
-  ): Promise<{
-    breakdown: BreakdownPayload | null
-    toolCalls: HarnessToolCall[]
-  } | null> {
+  ): Promise<BreakdownAttempt> {
+    const tools = selectTools(messages)
+    let lastAttempt: BreakdownAttempt = {
+      breakdown: null,
+      toolCalls: [],
+      text: '',
+    }
+
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         const result = await generateText({
           model: config.model,
           instructions: BREAKDOWN_INSTRUCTIONS,
           messages,
-          tools: { ...config.tools, emit_breakdown: emitBreakdownTool },
+          tools: { ...tools, emit_breakdown: emitBreakdownTool },
           stopWhen: [
             stepCountIs(maxSteps + 1),
             hasToolCall('emit_breakdown'),
           ],
         })
         const allCalls = result.steps.flatMap((step) => step.toolCalls)
+        const toolCalls = allCalls
+          .filter((call) => call.toolName !== 'emit_breakdown')
+          .map((call) => ({ name: call.toolName, input: call.input }))
+        lastAttempt = {
+          breakdown: null,
+          toolCalls,
+          text: result.text,
+        }
         const emitCall = allCalls.find((call) => call.toolName === 'emit_breakdown')
         if (!emitCall) continue
         const parsed = estimateOutputSchema.safeParse(emitCall.input)
         if (parsed.success) {
           return {
             breakdown: parsed.data.breakdown,
-            toolCalls: allCalls
-              .filter((call) => call.toolName !== 'emit_breakdown')
-              .map((call) => ({ name: call.toolName, input: call.input })),
+            toolCalls,
+            text: result.text,
           }
         }
       } catch {
-        // Retry once, then degrade to a text-only answer.
+        // Retry once, then reuse whatever this pass produced.
       }
     }
 
-    return null
+    return lastAttempt
   }
 
-  async function* streamTurnEvents({
-    messages,
-  }: HarnessTurnInput): AsyncGenerator<HarnessStreamEvent> {
+  async function* streamTurnEvents(
+    { messages }: HarnessTurnInput,
+    tools: ToolSet = selectTools(messages),
+  ): AsyncGenerator<HarnessStreamEvent> {
     const result = streamText({
       model: config.model,
       instructions,
       messages,
-      tools: config.tools,
+      tools,
       stopWhen: stepCountIs(maxSteps),
     })
 
@@ -161,7 +185,7 @@ export function createHarness(config: HarnessConfig): Harness {
         model: config.model,
         instructions,
         messages,
-        tools: config.tools,
+        tools: selectTools(messages),
         stopWhen: stepCountIs(maxSteps),
       })
 
@@ -182,24 +206,35 @@ export function createHarness(config: HarnessConfig): Harness {
 
     async *streamEstimate({ messages }) {
       const generated = await generateBreakdown(messages)
-      const breakdown = generated?.breakdown ?? null
+      const breakdown = generated.breakdown
+
+      for (const call of generated.toolCalls) {
+        yield { type: 'tool-call', ...call }
+      }
 
       if (!breakdown) {
-        // Text-only fallback: run the regular tool-enabled streaming turn.
-        for await (const event of streamTurnEvents({ messages })) {
+        // The structured tool pass already produced the answer text. Use it
+        // instead of re-running the tool loop (which would double latency and
+        // knowledge-base traffic).
+        if (generated.text.trim()) {
+          yield { type: 'message-delta', delta: generated.text }
+          yield { type: 'done', text: generated.text }
+          return
+        }
+
+        // No card and no text: fall back to a text-only pass with no tools so
+        // the knowledge base and payroll MCP are never called a second time.
+        for await (const event of streamTurnEvents(
+          { messages },
+          {},
+        )) {
           if (event.type === 'text-delta') {
             yield { type: 'message-delta', delta: event.delta }
-          } else if (event.type === 'tool-call') {
-            yield { type: 'tool-call', name: event.name, input: event.input }
           } else if (event.type === 'done') {
             yield { type: 'done', text: event.text }
           }
         }
         return
-      }
-
-      for (const call of generated?.toolCalls ?? []) {
-        yield { type: 'tool-call', ...call }
       }
 
       yield { type: 'breakdown', breakdown }

@@ -32,4 +32,5 @@ export {
   type HarnessTurnResult,
 } from './harness.ts'
 export { BREAKDOWN_INSTRUCTIONS, INSTRUCTIONS } from './instructions.ts'
+export { shouldUseKnowledgeBase } from './knowledge-base-intent.ts'
 export type { ToolSet } from 'ai'

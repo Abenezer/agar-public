@@ -5,6 +5,7 @@ import {
   connectKnowledgeBaseMcp,
   connectPayrollMcp,
   createHarness,
+  shouldUseKnowledgeBase,
   type Harness,
   type HarnessEstimateEvent,
   type HarnessMessage,
@@ -81,13 +82,21 @@ export function createPayrollRuntime(
             connections.push(knowledgeBaseConnection)
           }
 
+          const baseTools = {
+            ...payrollConnection.tools,
+            ...calendarTools,
+          }
+          const knowledgeBaseTools = knowledgeBaseConnection?.tools ?? {}
+          const hasKnowledgeBaseTools =
+            Object.keys(knowledgeBaseTools).length > 0
+
           const harness = createHarness({
             model: provider(config.opencode.model),
-            tools: {
-              ...payrollConnection.tools,
-              ...(knowledgeBaseConnection?.tools ?? {}),
-              ...calendarTools,
-            },
+            tools: { ...baseTools, ...knowledgeBaseTools },
+            selectTools: (messages) =>
+              hasKnowledgeBaseTools && shouldUseKnowledgeBase(messages)
+                ? { ...baseTools, ...knowledgeBaseTools }
+                : baseTools,
           })
           return { connections, harness }
         } catch (error) {
